@@ -21,6 +21,9 @@ out/
 .env
 .env.local
 
+# Personal notes
+notes/interview-questions-and-answers.md
+
 # OS
 Thumbs.db
 Desktop.ini
