@@ -754,3 +754,32 @@ the entry above).
 
 **Why:** Nir's call after seeing the page: a real chart with axes reads better
 than a share bar on each table row.
+
+---
+
+## 2026-12-19 — Step 13: CI with GitHub Actions and a Postgres service container
+
+**Decision:** The next step is CI and integration tests. One GitHub Actions
+workflow runs `mvn test` on every push to `main` and every pull request. The
+tests get their database from a `postgres:16` service container in the
+workflow, set up like `docker-compose.yml`, so the tests and `application.yml`
+do not change. "Integration" means integration tests (the whole app against a
+real Postgres); new ones cover the monthly report, the reset, the balance 404
+and the report page.
+
+**Why:** Nir asked for CI/CD and integration and left what "integration" means
+to Claude. Tests that run on their own on every PR catch a break before the
+merge, and the project's tests are already integration tests, so CI is the
+natural next part. The service container is the smallest way to give CI a
+Postgres: no new dependency and no test code changes.
+
+**Rejected for now:** Testcontainers (the 2026-10-01 entry said to revisit it
+for CI; it is a new dependency, and the service container does the same job
+in CI). An example client app showing how an organization connects to us
+(the other meaning of "integration"; the README walkthrough covers it today).
+
+**Not decided:** Deployment (CD). Where the tool runs is still open, and auth
+comes before it runs anywhere public.
+
+**Revisit when:** Tests need a clean database per run, or must run somewhere
+without a Postgres service (then Testcontainers).

@@ -204,6 +204,32 @@ Decided 2026-10-28 (DECISIONS 2026-10-28):
 *Verify:* the app runs, the page opens in a browser and shows the same numbers
 as `GET /api/v1/reports/monthly` for the same id and month.
 
+## Step 13 — CI and integration tests
+
+Nir's pick, 2026-12-19 (after-v1 item 4, the CI part; DECISIONS 2026-12-19).
+"Integration" here means integration tests: tests that run the whole app
+against a real Postgres, as `UsageFlowTest` already does.
+
+- **CI:** one GitHub Actions workflow, `.github/workflows/ci.yml`. On every
+  push to `main` and every pull request it sets up Java 21 and runs `mvn test`.
+  A red run shows on the PR before Nir merges it.
+- **Postgres in CI:** a `postgres:16` service container in the workflow, with
+  the same database name, user and password as `docker-compose.yml`, on port
+  5432. The tests and `application.yml` stay as they are.
+- **More integration tests**, for what the current 18 do not cover:
+  - monthly report: totals by service and by user, the `month` filter, and an
+    event on the month boundary
+  - monthly reset: `POST /admin/reset` brings a spent balance and a negative
+    balance back to the allowance
+  - balance: unknown user is 404
+  - report page: `GET /reports` answers 200 and shows the total
+- **CD (deploying) is not part of this step.** Where it runs is not decided
+  yet (Open questions in STATUS). Auth comes before the tool runs anywhere
+  public.
+
+*Verify:* a pull request shows a green CI check; a test broken on purpose
+turns it red; `mvn test` is green locally too.
+
 ## After v1 — candidates, not scheduled
 
 All nine steps are done. These are the decisions waiting, most important first.
@@ -217,7 +243,9 @@ None is a step yet; each becomes one when Nir picks it.
 3. **Time zones** — reports and the reset use UTC months; decide whether each
    organization needs its own time zone.
 4. **Deployment and CI** — where it runs, plus an automated test run (which would
-   bring Testcontainers back; DECISIONS 2026-10-01).
+   bring Testcontainers back; DECISIONS 2026-10-01). **CI is now Step 13**,
+   using a Postgres service container instead of Testcontainers (DECISIONS
+   2026-12-19). Deployment is still open.
 5. ~~**Different credit allowance modes**~~ (mentor, 2026-10-12) — support different
    ways of using credit: "add, save and use" OR "allow only if there is enough
    and immediately decrease the balance". **Now Step 11** (reservations).

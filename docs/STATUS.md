@@ -106,12 +106,20 @@ PLAN gets a branch and PR; small unplanned code changes may go straight to `main
 
 ## Next
 
-- Nothing scheduled. Next step is Nir's pick from PLAN's after-v1 list.
+- **Step 13 — CI and integration tests** (Nir's pick, 2026-12-19). Written in
+  PLAN, not started. A GitHub Actions workflow runs `mvn test` against a
+  Postgres service container, plus tests for the report, the reset, the
+  balance 404 and the report page.
 - Auth is postponed to the end of the after-v1 list (DECISIONS 2026-10-13).
 - Smaller leftover from item 1: make the monthly reset one atomic `UPDATE`
   inside a transaction.
 
 ## Open questions
+
+- Deployment (the CD part of CI/CD): where should the tool run? Not decided
+  (2026-12-19). Auth is needed before it runs anywhere public.
+- `grants` has no index on `user_id`. Fine today (no frequent query looks up
+  grants by user); add one if such a query appears.
 
 - Maven wrapper (`mvnw`): would let someone build without installing Maven. Still
   not added; the README tells people to install Maven.
