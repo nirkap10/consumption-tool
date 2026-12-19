@@ -9,6 +9,23 @@ services:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U consumption -d consumption"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  consumption-service:
+    build: .
+    # Set VERSION to the version in pom.xml before building; without it, "latest".
+    image: consumption-service:${VERSION:-latest}
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/consumption
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
 
 volumes:
   postgres-data:
