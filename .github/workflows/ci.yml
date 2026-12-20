@@ -1,11 +1,11 @@
-name: Run on Every Commit
+name: CI
 
-# Triggers the workflow on every push/commit to any branch
+# Runs on every push, to any branch
 on: push
 
 jobs:
   build-and-test:
-    # The type of virtual machine to run the job on
+    # A fresh Linux machine from GitHub, deleted when the job ends
     runs-on: ubuntu-latest
 
     # Lets this job push images to GitHub Container Registry (ghcr.io)
@@ -13,23 +13,45 @@ jobs:
       contents: read
       packages: write
 
+    # Postgres next to the job, same settings as docker-compose.yml,
+    # so application.yml's localhost:5432 works unchanged
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: consumption
+          POSTGRES_USER: consumption
+          POSTGRES_PASSWORD: consumption
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U consumption -d consumption"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
-      # 1. Checks out your repository code so the workflow can access it
+      # 1. Copy the repo's code onto the machine
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Run custom terminal commands
-      - name: Run a script or command
-        run: |
-          echo "Commit SHA: ${{ github.sha }}"
-          echo "Triggered by: ${{ github.actor }}"
-          # Add your build, lint, or test commands here (e.g., npm test, pytest)
+      # 2. Install Java 21; cache Maven libraries between runs
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
 
-      # 3. Log in to ghcr.io with the token GitHub gives every workflow run
+      # 3. Run the tests against the Postgres service; a failure stops the job here
+      - name: Run tests
+        run: mvn -B test
+
+      # 4. Log in to ghcr.io with the token GitHub gives every workflow run
       - name: Log in to GitHub Container Registry
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
 
-      # 4. Build the image from our Dockerfile, tagged with the commit SHA and "latest"
+      # 5. Build the image from our Dockerfile, tagged with the commit SHA and "latest"
       - name: Build Docker image
         run: |
           docker build \
@@ -37,6 +59,6 @@ jobs:
             -t ghcr.io/nirkap10/consumption-tool:latest \
             .
 
-      # 5. Upload both tags to the registry
+      # 6. Upload both tags to the registry
       - name: Push Docker image
         run: docker push --all-tags ghcr.io/nirkap10/consumption-tool
