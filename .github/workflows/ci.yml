@@ -1,0 +1,64 @@
+name: CI
+
+# Runs on every push, to any branch
+on: push
+
+jobs:
+  build-and-test:
+    # A fresh Linux machine from GitHub, deleted when the job ends
+    runs-on: ubuntu-latest
+
+    # Lets this job push images to GitHub Container Registry (ghcr.io)
+    permissions:
+      contents: read
+      packages: write
+
+    # Postgres next to the job, same settings as docker-compose.yml,
+    # so application.yml's localhost:5432 works unchanged
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: consumption
+          POSTGRES_USER: consumption
+          POSTGRES_PASSWORD: consumption
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U consumption -d consumption"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      # 1. Copy the repo's code onto the machine
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 2. Install Java 21; cache Maven libraries between runs
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # 3. Run the tests against the Postgres service; a failure stops the job here
+      - name: Run tests
+        run: mvn -B test
+
+      # 4. Log in to ghcr.io with the token GitHub gives every workflow run
+      - name: Log in to GitHub Container Registry
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+
+      # 5. Build the image from our Dockerfile, tagged with the commit SHA and "latest"
+      - name: Build Docker image
+        run: |
+          docker build \
+            -t ghcr.io/nirkap10/consumption-tool:${{ github.sha }} \
+            -t ghcr.io/nirkap10/consumption-tool:latest \
+            .
+
+      # 6. Upload both tags to the registry
+      - name: Push Docker image
+        run: docker push --all-tags ghcr.io/nirkap10/consumption-tool
