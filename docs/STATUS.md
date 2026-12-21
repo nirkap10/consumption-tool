@@ -115,11 +115,13 @@ with the commit SHA and `latest` (DECISIONS 2026-12-20). The first push to
 ghcr.io was denied; Nir fixed the package access and the re-run passed.
 
 JWT check and Swagger (DECISIONS 2026-12-21), branch `jwt-check-and-swagger`,
-**PR open, not merged**. Every `/api/v1` call, `/ping` included, needs
+**merged** (PR #19). Every `/api/v1` call, `/ping` included, needs
 `Authorization: Bearer <token>`; `TokenInterceptor` checks the issuer
 (`consumption.jwt-issuer`) and the expiration, and answers `401` otherwise. **The
 signature is not checked, so the API is still not protected.** `JwtDemo` (test
-code) creates tokens. Swagger UI is at `/swagger-ui/index.html`. `mvn test` is
+code) creates tokens. Swagger UI is at `/swagger-ui/index.html`; the request classes
+in `dto/` carry its example bodies (`@Schema`), and usage, grants and reservations
+list both `201` and `200` (`@ApiResponse`). `mvn test` is
 green (24 tests, 6 of them new in `TokenCheckTest`). The README walkthrough got
 the header but was not re-run.
 
@@ -142,8 +144,6 @@ PLAN gets a branch and PR; small unplanned code changes may go straight to `main
 - `/reports` and the Swagger page are open without a token: a browser cannot add
   the header when it opens a page.
 - The README's API table is missing `POST /reservations` and the `/reports` page.
-- Swagger shows `200` for usage, grants and reservations, although a new one
-  returns `201`. Fixing it needs annotations on the controllers.
 
 - Deployment (the CD part of CI/CD): not decided, and not in PLAN yet. Nir is
   trying an Oracle Cloud Always Free ARM VM (Ampere A1, Ubuntu 24.04, 1 OCPU /

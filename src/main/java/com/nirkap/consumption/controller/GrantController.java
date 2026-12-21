@@ -12,6 +12,7 @@ import com.nirkap.consumption.dto.CreateGrantRequest;
 import com.nirkap.consumption.service.BalanceResult;
 import com.nirkap.consumption.service.GrantService;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 
 @RestController
@@ -25,6 +26,8 @@ public class GrantController {
 
     // 201 when the grant is new, 200 when this eventId was already recorded.
     @PostMapping("/api/v1/grants")
+    @ApiResponse(responseCode = "201", description = "Grant added")
+    @ApiResponse(responseCode = "200", description = "Repeated eventId, nothing changed")
     public ResponseEntity<Map<String, Long>> create(@Valid @RequestBody CreateGrantRequest request) {
         BalanceResult result = grantService.create(request.eventId(),
                 request.userId(), request.amount(), request.reason());

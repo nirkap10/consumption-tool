@@ -864,3 +864,18 @@ that stays in step with the code.
 
 **Revisit when:** The tool runs anywhere public (the page lists every call to anyone
 who can reach it).
+
+---
+
+## 2026-12-21 — Swagger: a few annotations for examples and response codes
+
+**Decision:** The request classes in `dto/` carry an example body (`@Schema`), and
+usage, grants and reservations list `201` and `200` (`@ApiResponse`). This
+supersedes "No annotations on the controllers" and the known cost about response
+codes in "Swagger UI with springdoc" (2026-12-21).
+
+**Why:** Nir found the generated page misleading: it showed the optional
+`occurredAt` as if it had to be sent, and `200` where a new row answers `201`.
+
+**Known cost:** The examples and codes are written by hand, so they must be updated
+when a request class or an answer changes.

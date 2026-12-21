@@ -12,6 +12,7 @@ import com.nirkap.consumption.dto.RecordUsageRequest;
 import com.nirkap.consumption.service.BalanceResult;
 import com.nirkap.consumption.service.UsageService;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 
 @RestController
@@ -25,6 +26,8 @@ public class UsageController {
 
     // 201 when the report is new, 200 when this eventId was already recorded.
     @PostMapping("/api/v1/usage")
+    @ApiResponse(responseCode = "201", description = "Usage recorded")
+    @ApiResponse(responseCode = "200", description = "Repeated eventId, nothing changed")
     public ResponseEntity<Map<String, Long>> record(@Valid @RequestBody RecordUsageRequest request) {
         BalanceResult result = usageService.record(request.eventId(),
                 request.userId(), request.serviceName(), request.tokensUsed(), request.occurredAt());
