@@ -822,3 +822,45 @@ secret, for the same result).
 
 **Revisit when:** A deploy pulls `latest`. Every branch overwrites it today, so
 the push (or the deploy) must be limited to `main` first.
+
+---
+
+## 2026-12-21 — Every API call carries a JWT; issuer and expiration checked, signature not yet
+
+**Decision:** Every call under `/api/v1` needs `Authorization: Bearer <token>`. A
+Spring interceptor (`TokenInterceptor`) checks that `iss` equals
+`consumption.jwt-issuer` and that `exp` is in the future; otherwise `401`. The
+signature is **not** checked. Tokens come from `JwtDemo`, signed locally (RS256).
+
+This supersedes "No auth in v1" (2026-09-23) only in that callers must now send a
+token. The API is still not protected: anyone can write a token that passes.
+
+**Why:** Nir's call: callers start sending the header now, and that part will not
+change later. There is no real issuer yet, so there is no public key to check a
+signature with. The check is plain Java; the JWT library (jjwt) is test scope only.
+
+**Rejected for now:** Spring Security's resource server, the usual way: it needs an
+issuer's public key.
+
+**Known gaps:** `/reports` and the Swagger page are open. No audience check and no
+permissions: any accepted token can call everything, `/admin/reset` included.
+
+**Revisit when:** There is a real issuer. Then replace `TokenInterceptor` with
+Spring Security rather than extend it. Also before the tool runs anywhere public.
+
+---
+
+## 2026-12-21 — Swagger UI with springdoc
+
+**Decision:** `springdoc-openapi` builds the Swagger page from the controllers, at
+`/swagger-ui/index.html`. `OpenApiConfig` adds only the title and the Bearer token
+setting. No annotations on the controllers.
+
+**Why:** Nir asked for it: a page that lists every call and lets you try it, and
+that stays in step with the code.
+
+**Known cost:** One more dependency, and the response codes shown are incomplete
+(see STATUS, Open questions).
+
+**Revisit when:** The tool runs anywhere public (the page lists every call to anyone
+who can reach it).

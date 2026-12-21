@@ -179,7 +179,7 @@ covers the token check (401).
 
 ## Not built (on purpose)
 
-Auth, a transactional reset, pricing or currency, customers,
+Real auth (the token's signature is not checked), a transactional reset, pricing or currency, customers,
 a UI, alerts, forecasting, rate limiting, an SDK, deployment. Each is recorded in
 `docs/DECISIONS.md` with why it was left out and when to revisit it.
 

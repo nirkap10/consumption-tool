@@ -1,4 +1,4 @@
-# Status — 2026-12-20
+# Status — 2026-12-21
 
 ## Where we are
 
@@ -114,6 +114,15 @@ service container, Java 21, `mvn -B test` (18 tests green on GitHub), then
 with the commit SHA and `latest` (DECISIONS 2026-12-20). The first push to
 ghcr.io was denied; Nir fixed the package access and the re-run passed.
 
+JWT check and Swagger (DECISIONS 2026-12-21), branch `jwt-check-and-swagger`,
+**PR open, not merged**. Every `/api/v1` call, `/ping` included, needs
+`Authorization: Bearer <token>`; `TokenInterceptor` checks the issuer
+(`consumption.jwt-issuer`) and the expiration, and answers `401` otherwise. **The
+signature is not checked, so the API is still not protected.** `JwtDemo` (test
+code) creates tokens. Swagger UI is at `/swagger-ui/index.html`. `mvn test` is
+green (24 tests, 6 of them new in `TokenCheckTest`). The README walkthrough got
+the header but was not re-run.
+
 PRs are merged by Nir without waiting for a mentor review (see DECISIONS). Work in
 PLAN gets a branch and PR; small unplanned code changes may go straight to `main`
 (DECISIONS 2026-10-13).
@@ -122,11 +131,19 @@ PLAN gets a branch and PR; small unplanned code changes may go straight to `main
 
 - **Step 13, part 2 — more integration tests**: the report, the reset, the
   balance 404 and the report page (see PLAN). Not started.
-- Auth is postponed to the end of the after-v1 list (DECISIONS 2026-10-13).
+- Real auth: check the token's signature once there is a real issuer (DECISIONS
+  2026-12-21). Until then the JWT check protects nothing.
 - Smaller leftover from item 1: make the monthly reset one atomic `UPDATE`
   inside a transaction.
 
 ## Open questions
+
+- Who will issue the real tokens? Needed before the signature can be checked.
+- `/reports` and the Swagger page are open without a token: a browser cannot add
+  the header when it opens a page.
+- The README's API table is missing `POST /reservations` and the `/reports` page.
+- Swagger shows `200` for usage, grants and reservations, although a new one
+  returns `201`. Fixing it needs annotations on the controllers.
 
 - Deployment (the CD part of CI/CD): not decided, and not in PLAN yet. Nir is
   trying an Oracle Cloud Always Free ARM VM (Ampere A1, Ubuntu 24.04, 1 OCPU /
