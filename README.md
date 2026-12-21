@@ -40,7 +40,12 @@ does not roll over.
 
 ## API
 
-Base path `/api/v1`. Errors: `400` on bad input, `404` on an unknown id, `409` on an
+Every call needs a JWT in the header `Authorization: Bearer <token>`. Its issuer
+(`iss`) must be `consumption-tool` and it must not be expired (`exp`), otherwise the
+answer is `401`. **The signature is not checked yet**, because there is no real issuer,
+so this does not protect the API: anyone can write a token that passes.
+
+Base path `/api/v1`. Errors: `400` on bad input, `401` on a missing or bad token, `404` on an unknown id, `409` on an
 organization id that already exists, `500` on anything unexpected. Every error has
 the same body, with the reason in `error`:
 
@@ -89,12 +94,24 @@ docker compose up -d        # start Postgres 16
 mvn spring-boot:run         # start the app on port 8080 (Flyway creates the tables)
 ```
 
-Check it is up: `curl localhost:8080/api/v1/ping` → `{"status":"ok"}`.
+Create a token (valid for one hour):
+
+```
+mvn -q test-compile exec:java "-Dexec.mainClass=com.nirkap.consumption.JwtDemo" "-Dexec.classpathScope=test"
+```
+
+Check the app is up: `curl -H "Authorization: Bearer <token>" localhost:8080/api/v1/ping`
+→ `{"status":"ok"}`.
+
+Swagger, a page that lists every call and lets you try it:
+`http://localhost:8080/swagger-ui/index.html`. Click **Authorize** and paste the token
+(without `Bearer`) first.
 
 ## Walkthrough
 
 Copy-paste these in a **second** terminal while the app runs. The organization id
-`acme-1` is ours to pick; replace `<user>` with the id the second call returns.
+`acme-1` is ours to pick; replace `<token>` with the token created above and `<user>`
+with the id the second call returns.
 To run it a second time, pick a new id (e.g. `acme-2`): an id that already exists
 answers `409`.
 
@@ -105,43 +122,46 @@ answers `409`.
 **Bash (Git Bash, macOS, Linux):**
 
 ```
+AUTH="Authorization: Bearer <token>"
+
 # setup
-curl -X POST localhost:8080/api/v1/organizations -H 'Content-Type: application/json' \
+curl -H "$AUTH" -X POST localhost:8080/api/v1/organizations -H 'Content-Type: application/json' \
   -d '{"id":"acme-1","name":"Acme"}'
-curl -X POST localhost:8080/api/v1/users -H 'Content-Type: application/json' \
+curl -H "$AUTH" -X POST localhost:8080/api/v1/users -H 'Content-Type: application/json' \
   -d '{"organizationId":"acme-1","monthlyAllowance":1000}'
 
 # the two calls the company's system makes
-curl localhost:8080/api/v1/users/<user>/balance                     # 1000
-curl -X POST localhost:8080/api/v1/usage -H 'Content-Type: application/json' \
+curl -H "$AUTH" localhost:8080/api/v1/users/<user>/balance                     # 1000
+curl -H "$AUTH" -X POST localhost:8080/api/v1/usage -H 'Content-Type: application/json' \
   -d '{"eventId":"<new-id>","userId":"<user>","serviceName":"chat","tokensUsed":250}'    # 750
-curl localhost:8080/api/v1/users/<user>/balance                     # 750
+curl -H "$AUTH" localhost:8080/api/v1/users/<user>/balance                     # 750
 
 # extra credit, the report, and the monthly reset
-curl -X POST localhost:8080/api/v1/grants -H 'Content-Type: application/json' \
+curl -H "$AUTH" -X POST localhost:8080/api/v1/grants -H 'Content-Type: application/json' \
   -d '{"eventId":"<new-id>","userId":"<user>","amount":500,"reason":"extra budget"}'     # 1250
-curl "localhost:8080/api/v1/reports/monthly?organizationId=acme-1"  # 250, service "chat"
-curl -X POST localhost:8080/api/v1/admin/reset                      # back to 1000
-curl localhost:8080/api/v1/users/<user>/balance                     # 1000
+curl -H "$AUTH" "localhost:8080/api/v1/reports/monthly?organizationId=acme-1"  # 250, service "chat"
+curl -H "$AUTH" -X POST localhost:8080/api/v1/admin/reset                      # back to 1000
+curl -H "$AUTH" localhost:8080/api/v1/users/<user>/balance                     # 1000
 ```
 
 **Windows PowerShell** (`Invoke-RestMethod` parses the JSON for you):
 
 ```powershell
 $api = "http://localhost:8080/api/v1"
-$org  = Invoke-RestMethod -Method Post "$api/organizations" -ContentType "application/json" -Body '{"id":"acme-1","name":"Acme"}'
-$user = Invoke-RestMethod -Method Post "$api/users" -ContentType "application/json" `
+$auth = @{ Authorization = "Bearer <token>" }
+$org  = Invoke-RestMethod -Headers $auth -Method Post "$api/organizations" -ContentType "application/json" -Body '{"id":"acme-1","name":"Acme"}'
+$user = Invoke-RestMethod -Headers $auth -Method Post "$api/users" -ContentType "application/json" `
           -Body "{`"organizationId`":`"$($org.id)`",`"monthlyAllowance`":1000}"
 
-Invoke-RestMethod "$api/users/$($user.id)/balance"                  # 1000
-Invoke-RestMethod -Method Post "$api/usage" -ContentType "application/json" `
+Invoke-RestMethod -Headers $auth "$api/users/$($user.id)/balance"                  # 1000
+Invoke-RestMethod -Headers $auth -Method Post "$api/usage" -ContentType "application/json" `
   -Body "{`"eventId`":`"$(New-Guid)`",`"userId`":`"$($user.id)`",`"serviceName`":`"chat`",`"tokensUsed`":250}"   # 750
 
-Invoke-RestMethod -Method Post "$api/grants" -ContentType "application/json" `
+Invoke-RestMethod -Headers $auth -Method Post "$api/grants" -ContentType "application/json" `
   -Body "{`"eventId`":`"$(New-Guid)`",`"userId`":`"$($user.id)`",`"amount`":500,`"reason`":`"extra budget`"}"   # 1250
-Invoke-RestMethod "$api/reports/monthly?organizationId=$($org.id)" | ConvertTo-Json
-Invoke-RestMethod -Method Post "$api/admin/reset"
-Invoke-RestMethod "$api/users/$($user.id)/balance"                  # 1000
+Invoke-RestMethod -Headers $auth "$api/reports/monthly?organizationId=$($org.id)" | ConvertTo-Json
+Invoke-RestMethod -Headers $auth -Method Post "$api/admin/reset"
+Invoke-RestMethod -Headers $auth "$api/users/$($user.id)/balance"                  # 1000
 ```
 
 ## Tests
@@ -154,11 +174,12 @@ mvn test
 The tests start the whole app and talk to the Postgres from docker-compose, so
 Docker must be running. They cover the usage flow: starting balance, usage lowering
 it, over-spending going negative, a repeated `eventId` counted once (for usage and
-grants), a grant raising it, unknown user (404) and invalid input (400).
+grants), a grant raising it, unknown user (404) and invalid input (400). `TokenCheckTest`
+covers the token check (401).
 
 ## Not built (on purpose)
 
-Auth, a transactional reset, pricing or currency, customers,
+Real auth (the token's signature is not checked), a transactional reset, pricing or currency, customers,
 a UI, alerts, forecasting, rate limiting, an SDK, deployment. Each is recorded in
 `docs/DECISIONS.md` with why it was left out and when to revisit it.
 

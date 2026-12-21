@@ -11,3 +11,5 @@ spring:
 consumption:
   # How long a reservation waits for its usage call before its tokens go back.
   reservation-minutes: 3
+  # The "iss" every token must have. A placeholder until there is a real issuer.
+  jwt-issuer: consumption-tool

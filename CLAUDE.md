@@ -76,7 +76,8 @@ updated on write. Reports are `SUM ... GROUP BY` at read time — no pre-aggrega
 
 ## API surface
 
-Base path `/api/v1`.
+Base path `/api/v1`. Every call needs `Authorization: Bearer <JWT>`; the issuer and
+expiration are checked, the signature is **not** (no real issuer yet).
 
 | Method | Path | Mandatory | Optional |
 |---|---|---|---|
@@ -88,7 +89,8 @@ Base path `/api/v1`.
 | GET  | `/reports/monthly` | one of `userId` / `organizationId` | `month` (`YYYY-MM`) |
 
 `GET` for the balance check because nothing is reserved or mutated. `POST`
-wherever a row is written. Errors: 400 on validation, 404 on unknown id, 409 on
+wherever a row is written. Errors: 400 on validation, 401 on a missing or
+bad token, 404 on unknown id, 409 on
 an organization id that already exists.
 
 `POST /usage` **always records**, even with insufficient credit — the usage
@@ -99,7 +101,7 @@ changes, and the answer is `200` with the current balance (`201` for a new one).
 
 ## Deliberately deferred — do not add these unasked
 
-Auth · a transactional reset · per-model pricing or USD ·
+Real auth (signature check, logins, permissions) · a transactional reset · per-model pricing or USD ·
 customers · any UI beyond the Step 12 report page · alerts · forecasting · rate limiting · an SDK · deployment.
 
 Each of these has an entry in `docs/DECISIONS.md` with the reasoning and the

@@ -10,7 +10,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.autoconfigure.web.servlet.MockMvcBuilderCustomizer;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
@@ -25,6 +28,16 @@ import com.nirkap.consumption.service.ReservationService;
 @SpringBootTest
 @AutoConfigureMockMvc
 class UsageFlowTest {
+
+    // Sends a valid token with every request, so each test stays about its own rule.
+    @TestConfiguration
+    static class ValidTokenOnEveryRequest {
+        @Bean
+        MockMvcBuilderCustomizer validToken() {
+            return builder -> builder.defaultRequest(get("/").header("Authorization",
+                    TokenCheckTest.bearer(TokenCheckTest.ISSUER, TokenCheckTest.inOneHour())));
+        }
+    }
 
     @Autowired
     private MockMvc mvc;
