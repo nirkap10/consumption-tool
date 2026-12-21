@@ -1,4 +1,4 @@
-# Status — 2026-10-28
+# Status — 2026-12-20
 
 ## Where we are
 
@@ -100,24 +100,46 @@ table for organizations, and a bar chart of tokens by service at the bottom
 (plain CSS, no JavaScript). Errors show on the page. Same numbers as `GET
 /api/v1/reports/monthly`, checked in the browser; `mvn test` is green (18).
 
+Docker image (commit `1ef33d2`, straight to `main`, 2026-12-19): a two-stage
+`Dockerfile` (Maven + JDK 21 builds the jar with `-DskipTests`, then a JRE 21
+image runs it). `docker-compose.yml` gains a `consumption-service` service that
+builds from it, waits for a healthy Postgres and reaches it as `postgres:5432`.
+The image tag comes from the `VERSION` variable, set by hand; unset, it is
+`latest`.
+
+Step 13, part 1 (CI), branch `step-13-ci`, **merged** (PR #18).
+`.github/workflows/ci.yml` runs on every push to any branch: a `postgres:16`
+service container, Java 21, `mvn -B test` (18 tests green on GitHub), then
+`docker build` and `docker push` to `ghcr.io/nirkap10/consumption-tool`, tagged
+with the commit SHA and `latest` (DECISIONS 2026-12-20). The first push to
+ghcr.io was denied; Nir fixed the package access and the re-run passed.
+
 PRs are merged by Nir without waiting for a mentor review (see DECISIONS). Work in
 PLAN gets a branch and PR; small unplanned code changes may go straight to `main`
 (DECISIONS 2026-10-13).
 
 ## Next
 
-- **Step 13 — CI and integration tests** (Nir's pick, 2026-12-19). Written in
-  PLAN, not started. A GitHub Actions workflow runs `mvn test` against a
-  Postgres service container, plus tests for the report, the reset, the
-  balance 404 and the report page.
+- **Step 13, part 2 — more integration tests**: the report, the reset, the
+  balance 404 and the report page (see PLAN). Not started.
 - Auth is postponed to the end of the after-v1 list (DECISIONS 2026-10-13).
 - Smaller leftover from item 1: make the monthly reset one atomic `UPDATE`
   inside a transaction.
 
 ## Open questions
 
-- Deployment (the CD part of CI/CD): where should the tool run? Not decided
-  (2026-12-19). Auth is needed before it runs anywhere public.
+- Deployment (the CD part of CI/CD): not decided, and not in PLAN yet. Nir is
+  trying an Oracle Cloud Always Free ARM VM (Ampere A1, Ubuntu 24.04, 1 OCPU /
+  6 GB); creating it fails with "Out of capacity" (2026-12-20, region has only
+  AD-1). Options: keep retrying, upgrade the Oracle account to Pay As You Go,
+  or a paid x86 VM (e.g. Hetzner, about €4/month). An ARM VM needs CI to build
+  on `ubuntu-24.04-arm`. Idea for later: the VM pulls the image from ghcr.io
+  and a deploy job runs `docker compose pull && up -d` over SSH. Auth is needed
+  before it runs anywhere public; until then the VM firewall should allow port
+  8080 only from Nir's IP.
+- CI pushes `latest` from every branch, so `latest` can be an unfinished
+  branch. Limit it (e.g. push or deploy only from `main`) before any deploy
+  pulls `latest`.
 - `grants` has no index on `user_id`. Fine today (no frequent query looks up
   grants by user); add one if such a query appears.
 
@@ -127,8 +149,8 @@ PLAN gets a branch and PR; small unplanned code changes may go straight to `main
   overwritten (see DECISIONS 2026-10-05). Usage and grants on their own are safe now.
 - `notes/` (Nir's learning notes, e.g. `notes/step-3-explained.md`) is untracked.
   Decide whether to commit it or add it to `.gitignore`.
-- The GitHub CLI (`gh`) is not installed, so Claude cannot open PRs; Nir opens
-  them in the browser. `winget install GitHub.cli` + `gh auth login` would fix it.
+- The GitHub CLI (`gh`) is installed now; Claude opened PR #18 with it. Nir
+  still merges.
 - Direct use of AI tools (e.g. an employee using Claude Code or ChatGPT with a
   company account) is not covered: no company code sits in the middle, so nobody
   sends us usage or asks for the balance. The tool fits AI that is wrapped in the

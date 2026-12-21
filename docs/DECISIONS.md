@@ -783,3 +783,42 @@ comes before it runs anywhere public.
 
 **Revisit when:** Tests need a clean database per run, or must run somewhere
 without a Postgres service (then Testcontainers).
+
+---
+
+## 2026-12-20 — CI runs on every push, to any branch
+
+**Decision:** `.github/workflows/ci.yml` runs on `push` to any branch, not only
+on pushes to `main` and pull requests.
+
+This supersedes the trigger in "Step 13: CI with GitHub Actions and a Postgres
+service container" (2026-12-19). The rest of that entry stands.
+
+**Why:** Nir's call: every pushed branch gets its tests run, before a PR exists.
+
+**Revisit when:** Runs on work-in-progress branches become noise, or a deploy
+pulls `latest` (see the next entry).
+
+---
+
+## 2026-12-20 — CI builds the Docker image and pushes it to ghcr.io
+
+**Decision:** After `mvn test` passes, CI builds the image from the
+`Dockerfile` and pushes it to GitHub Container Registry as
+`ghcr.io/nirkap10/consumption-tool`, tagged with the commit SHA and `latest`.
+It logs in with the workflow's own `GITHUB_TOKEN` (`packages: write`). A
+failing test stops the job before the build, so a broken version never reaches
+the registry.
+
+**Why:** Nir asked for the image to be saved in a free registry, as the first
+part of deploying to a VM later. ghcr.io is free, sits next to the repo, and
+needs no extra account or stored secret. The SHA tag names the exact commit an
+image came from; `latest` is what a server pulls without knowing the SHA.
+
+**Rejected:** Docker Hub (a second account and a password stored as a repo
+secret, for the same result).
+
+**Not decided:** Deployment itself (see STATUS, Open questions).
+
+**Revisit when:** A deploy pulls `latest`. Every branch overwrites it today, so
+the push (or the deploy) must be limited to `main` first.
