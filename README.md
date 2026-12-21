@@ -103,6 +103,10 @@ mvn -q test-compile exec:java "-Dexec.mainClass=com.nirkap.consumption.JwtDemo" 
 Check the app is up: `curl -H "Authorization: Bearer <token>" localhost:8080/api/v1/ping`
 → `{"status":"ok"}`.
 
+Swagger, a page that lists every call and lets you try it:
+`http://localhost:8080/swagger-ui/index.html`. Click **Authorize** and paste the token
+(without `Bearer`) first.
+
 ## Walkthrough
 
 Copy-paste these in a **second** terminal while the app runs. The organization id
