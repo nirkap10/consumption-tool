@@ -40,48 +40,183 @@ does not roll over.
 
 ## API
 
+Base path `/api/v1`. Swagger lists the same calls and lets you try them:
+`http://localhost:8080/swagger-ui/index.html` (see "Running it").
+
+### The token
+
 Every call needs a JWT in the header `Authorization: Bearer <token>`. Its issuer
 (`iss`) must be `consumption-tool` and it must not be expired (`exp`), otherwise the
 answer is `401`. **The signature is not checked yet**, because there is no real issuer,
-so this does not protect the API: anyone can write a token that passes.
+so this does not protect the API: anyone can write a token that passes. Create a
+token with `JwtDemo` (see "Running it").
 
-Base path `/api/v1`. Errors: `400` on bad input, `401` on a missing or bad token, `404` on an unknown id, `409` on an
-organization id that already exists, `500` on anything unexpected. Every error has
-the same body, with the reason in `error`:
+### Errors
+
+`400` bad input · `401` missing or bad token · `404` unknown id · `409` conflict (see
+each call) · `500` anything unexpected. Every error has the same body:
 
 ```json
 { "status": 400, "error": "tokensUsed: must be greater than 0" }
 ```
 
-| Method | Path | Body / query | Returns |
-|---|---|---|---|
-| POST | `/organizations` | `id`, `name` | `201 {"id"}` |
-| POST | `/users` | `organizationId`, `monthlyAllowance` | `201 {"id"}` |
-| GET  | `/users/{userId}/balance` | — | `{"remainingCredit"}` |
-| POST | `/usage` | `eventId`, `userId`, `serviceName`, `tokensUsed`, optional `occurredAt` | `201 {"remainingCredit"}`, or `200` for a repeated `eventId` |
-| POST | `/grants` | `eventId`, `userId`, `amount`, optional `reason` | `201 {"remainingCredit"}`, or `200` for a repeated `eventId` |
-| GET  | `/reports/monthly` | `userId` **or** `organizationId`, optional `month` (`YYYY-MM`) | report, see below |
-| POST | `/admin/reset` | — | `{"usersReset"}` |
+### Ids
 
-The organization `id` is the client's own id for that organization, any string up
-to 255 characters. It is used everywhere `organizationId` appears.
+- **Organization `id`**: the client's own id for the organization, any text up to 255
+  characters (e.g. `"acme-1"`). Used everywhere `organizationId` appears.
+- **`userId`**: a UUID that `POST /users` returns.
+- **`eventId`**: any text up to 255 characters, picked by the caller, unique per real
+  usage, grant or reservation. Sending the same `eventId` again (a retry) changes
+  nothing and answers `200` with the current balance.
 
-`eventId` is any string the caller picks, unique per real usage or grant. Sending
-the same `eventId` again (a retry) changes nothing and returns `200` with the
-current balance.
+### POST /organizations
 
-The monthly report (months are UTC; default is the current month):
+Creates an organization.
+
+```json
+{ "id": "acme-1", "name": "Acme" }
+```
+
+Both required. Answer `201`:
+
+```json
+{ "id": "acme-1" }
+```
+
+`409` if the id already exists.
+
+### POST /users
+
+Creates an employee who starts with the full allowance.
+
+```json
+{ "organizationId": "acme-1", "monthlyAllowance": 1000 }
+```
+
+Both required; `monthlyAllowance` is 0 or more. Answer `201`:
+
+```json
+{ "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6" }
+```
+
+`404` if the organization does not exist.
+
+### GET /users/{userId}/balance
+
+How much credit the employee has left. No body. Answer `200`:
+
+```json
+{ "remainingCredit": 750 }
+```
+
+`404` for an unknown user, `400` if `userId` is not a UUID.
+
+### POST /usage
+
+Records tokens the employee used. **Always records**, even without enough credit: the
+balance may go negative.
+
+```json
+{ "eventId": "usage-1", "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "serviceName": "chat", "tokensUsed": 250 }
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `eventId` | yes | see "Ids" |
+| `userId` | yes | |
+| `serviceName` | yes | any text up to 255 characters, e.g. `"chat"` |
+| `tokensUsed` | yes | more than 0 |
+| `occurredAt` | no | when it happened, e.g. `"2026-12-22T10:15:00Z"`; left out, the app uses the current time |
+
+Answer `201` (`200` for a repeated `eventId`):
+
+```json
+{ "remainingCredit": 750 }
+```
+
+`404` for an unknown user. If the `eventId` belongs to a waiting reservation, this
+call confirms it (see the next call).
+
+### POST /reservations
+
+Takes credit **before** the use, only if there is enough.
+
+```json
+{ "eventId": "usage-2", "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "serviceName": "chat", "tokens": 100 }
+```
+
+All required; `tokens` is more than 0. Answer `201` (`200` for a repeated `eventId`):
+
+```json
+{ "remainingCredit": 650 }
+```
+
+`409` if the balance is too low (nothing is taken), `404` for an unknown user.
+
+Then send `POST /usage` with the **same `eventId`** and the real `tokensUsed`: only
+the difference is charged, so using less gives the rest back. If that call does not
+come within 3 minutes (`consumption.reservation-minutes`), the reservation expires
+and its tokens go back; a later `POST /usage` is then recorded as normal usage.
+Waiting reservations are not in the monthly report.
+
+### POST /grants
+
+Adds extra credit.
+
+```json
+{ "eventId": "grant-1", "userId": "3fa85f64-5717-4562-b3fc-2c963f66afa6", "amount": 500, "reason": "extra budget" }
+```
+
+`eventId`, `userId` and `amount` (more than 0) required; `reason` optional, up to 255
+characters. Answer `201` (`200` for a repeated `eventId`):
+
+```json
+{ "remainingCredit": 1250 }
+```
+
+`404` for an unknown user.
+
+### GET /reports/monthly
+
+Usage for one month. No body; query parameters:
+
+| Parameter | Required | Notes |
+|---|---|---|
+| `userId` **or** `organizationId` | exactly one | |
+| `month` | no | `YYYY-MM`, in UTC; default the current month |
+
+Example: `/api/v1/reports/monthly?organizationId=acme-1&month=2026-12`. Answer `200`:
 
 ```json
 {
-  "month": "2026-10",
+  "month": "2026-12",
   "totalTokens": 1000,
   "byService": { "chat": 700, "search": 300 },
   "byUser":    { "<user1>": 400, "<user2>": 600 }
 }
 ```
 
-`byUser` appears only in organization reports.
+`byUser` appears only in organization reports. `400` for neither or both ids or a bad
+month, `404` for an unknown id.
+
+### POST /admin/reset
+
+Sets every user's balance back to their monthly allowance. Usage history is kept.
+It also runs on its own at midnight UTC on the 1st of each month. No body. Answer
+`200`:
+
+```json
+{ "usersReset": 12 }
+```
+
+### GET /ping
+
+Checks the app is up. No body. Answer `200`: `{ "status": "ok" }`
+
+### The report page (not under /api/v1)
+
+`http://localhost:8080/reports` is a web page for people, showing the monthly report
+as tables and a chart. **It needs no token.**
 
 ## Running it
 
